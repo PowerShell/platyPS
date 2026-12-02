@@ -75,7 +75,7 @@ Prerequisites for build:
 
 Prerequisites for test:
 
-- Pester 4.x (Pester 5.x is not supported)
+- Pester 6.2.0
 
 To build the source code, run the following command in the root of the repository:
 
