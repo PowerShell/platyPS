@@ -113,9 +113,11 @@ elseif ($PSCmdlet.ParameterSetName -eq 'Test') {
     & $PSEXE -noprofile -c "$sb"
     $pesterExitCode = $LASTEXITCODE
 
-    # The NUnit file counts failed tests only, so it reports nothing when a test file fails to load
-    # or a BeforeAll or AfterAll throws. Those are a failed container and a failed block, with no
-    # failed test in them. Run.Exit covers all three, so the exit code is the gate.
+    # Pester counts failed tests, failed blocks and failed containers, and the NUnit summary does not
+    # carry all three. A failed test is failures="1". A test file that cannot load is errors="1", not
+    # a failure. A failed AfterAll is a failed block with no failed test in it, and it appears nowhere
+    # in the summary: total="1" failures="0" errors="0". $LASTEXITCODE is the sum of all three, so the
+    # exit code is the gate.
     if ($pesterExitCode -ne 0) {
         throw "Pester Tests failed."
     }
