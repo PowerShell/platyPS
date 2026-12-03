@@ -11,12 +11,7 @@ jobs:
   displayName: ${{ parameters.displayName }}
   steps:
   - ${{ parameters.powershellExecutable }}: |
-      Get-InstalledModule -Name pester -AllowPrerelease -MinimumVersion 5.0.0 -ErrorAction SilentlyContinue | Uninstall-Module -Force -Verbose -ErrorAction SilentlyContinue
-    displayName: Remove >= 5.0.0 Pester
-    timeoutInMinutes: 10
-
-  - ${{ parameters.powershellExecutable }}: |
-      Install-Module Pester -Force -MaximumVersion 4.99 -SkipPublisherCheck
+      Install-Module Pester -Force -RequiredVersion 6.2.0 -SkipPublisherCheck
     displayName: Install dependencies - Pester
     timeoutInMinutes: 10
 

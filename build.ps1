@@ -88,12 +88,22 @@ elseif ($PSCmdlet.ParameterSetName -eq 'Test') {
     $pesterTestRoot = "$PSScriptRoot/test/Pester"
     Write-Verbose "Executing Pester tests under $pesterTestRoot" -Verbose
 
-    $sb = "Import-Module -Max 4.99 Pester
+    # Invoke-Pester lost -OutputFormat and -OutputFile in Pester 5; the result file is configured
+    # through New-PesterConfiguration instead.
+    $pesterPath = if ($TestPath) { $TestPath } else { '.' }
+
+    $sb = "Import-Module -RequiredVersion 6.2.0 Pester
         `$PSModuleAutoloadingPreference = 'none'
         `$env:PSModulePath = '${OutputDir}$([io.path]::PathSeparator)${env:PSModulePath}'
         Import-Module -Name '${ModuleName}' -Force
         Push-Location $pesterTestRoot
-        Invoke-Pester -Outputformat nunitxml -outputfile $PesterLogPath $TestPath"
+        `$config = New-PesterConfiguration
+        `$config.Run.Path = '$pesterPath'
+        `$config.Run.Exit = `$true
+        `$config.TestResult.Enabled = `$true
+        `$config.TestResult.OutputFormat = 'NUnitXml'
+        `$config.TestResult.OutputPath = '$PesterLogPath'
+        Invoke-Pester -Configuration `$config"
 
     write-verbose -verbose -message "$sb"
 
@@ -101,9 +111,14 @@ elseif ($PSCmdlet.ParameterSetName -eq 'Test') {
     $PSEXE = (Get-Process -Id $PID).MainModule.FileName
     Write-Verbose -Verbose -Message ("Running tests on PowerShell Version: " + $PSVersionTable.PSVersion)
     & $PSEXE -noprofile -c "$sb"
+    $pesterExitCode = $LASTEXITCODE
 
-    $results = [xml](Get-Content $PesterLogPath)
-    if ($results."test-results".failures -ne 0) {
+    # Pester counts failed tests, failed blocks and failed containers, and the NUnit summary does not
+    # carry all three. A failed test is failures="1". A test file that cannot load is errors="1", not
+    # a failure. A failed AfterAll is a failed block with no failed test in it, and it appears nowhere
+    # in the summary: total="1" failures="0" errors="0". $LASTEXITCODE is the sum of all three, so the
+    # exit code is the gate.
+    if ($pesterExitCode -ne 0) {
         throw "Pester Tests failed."
     }
 }
