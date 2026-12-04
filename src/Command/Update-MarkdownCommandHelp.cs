@@ -110,24 +110,27 @@ namespace Microsoft.PowerShell.PlatyPS
                     var mergedCommandHelp = MergeUtils.MergeCommandHelp(commandHelpObject, helpObjectFromCmdlet);
                     if (ShouldProcess(path))
                     {
-                        FileInfo fi = new FileInfo(path);
                         Encoding encoding = GetFileEncoding(path);
-                        if (! NoBackup)
+                        string directory = System.IO.Path.GetDirectoryName(path)!;
+                        string tempPath = System.IO.Path.Combine(directory, System.IO.Path.GetRandomFileName());
+                        using (File.Open(tempPath, FileMode.CreateNew, FileAccess.Write))
                         {
-                            fi.MoveTo($"{path}.bak");
-                        }
-                        else
-                        {
-                            fi.Delete();
                         }
 
-                        var settings = new WriterSettings(encoding, path);
-                        var cmdWrt = new CommandHelpMarkdownWriter(settings);
-                        var helpPath = cmdWrt.Write(mergedCommandHelp, null).FullName;
+                        try
+                        {
+                            using var writer = new CommandHelpMarkdownWriter(new WriterSettings(encoding, tempPath));
+                            writer.Write(mergedCommandHelp, null);
+                            File.Replace(tempPath, path, NoBackup ? null : $"{path}.bak");
+                        }
+                        finally
+                        {
+                            File.Delete(tempPath);
+                        }
 
                         if (PassThru)
                         {
-                            WriteObject(this.InvokeProvider.Item.Get(helpPath));
+                            WriteObject(this.InvokeProvider.Item.Get(path));
                         }
                     }
                 }
