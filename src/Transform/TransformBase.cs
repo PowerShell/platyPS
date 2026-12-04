@@ -44,7 +44,7 @@ namespace Microsoft.PowerShell.PlatyPS
                 // If the description and examples are empty the help is auto-generated.
                 // So assume that no existing help content is available.
                 if (string.IsNullOrEmpty(GetStringFromDescriptionArray(helpItem.description)) &&
-                    string.IsNullOrEmpty(helpItem.examples))
+                    helpItem.examples?.example is null)
                 {
                     addDefaultStrings = true;
                 }

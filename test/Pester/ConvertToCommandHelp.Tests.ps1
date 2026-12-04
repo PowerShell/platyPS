@@ -12,6 +12,34 @@ Describe "New-CommandHelp tests" {
         $result | Should -BeOfType "Microsoft.PowerShell.PlatyPS.Model.CommandHelp"
     }
 
+    It 'preserves comment-based examples when the description is missing' {
+        $fixture = Join-Path $TestDrive 'ExampleOnlyHelp.psm1'
+        @'
+function Get-PlatyPSExampleOnly {
+    <#
+    .SYNOPSIS
+        Example-only help.
+    .EXAMPLE
+        Get-PlatyPSExampleOnly
+
+        Runs the example command.
+    #>
+    [CmdletBinding()]
+    param()
+}
+'@ | Set-Content -LiteralPath $fixture
+        $module = Import-Module $fixture -PassThru
+        try {
+            $helpItem = New-CommandHelp -CommandInfo (Get-Command Get-PlatyPSExampleOnly) -ErrorAction Stop
+            $helpItem.Synopsis | Should -BeExactly 'Example-only help.'
+            $helpItem.Description | Should -BeExactly ''
+            $helpItem.Examples.Count | Should -Be 1
+            $helpItem.Examples[0].Remarks | Should -Match 'Runs the example command\.'
+        } finally {
+            Remove-Module $module
+        }
+    }
+
     It "Should have the appropriate metadata properties and values '<key> = <value>'" -TestCases @(
         @{ Key = "document type"; Value = "cmdlet" }
         @{ Key = "title"; Value = "New-CommandHelp" }
