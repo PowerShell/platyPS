@@ -56,6 +56,36 @@ Describe "Tests for Update-CommandHelp" {
         $chUpdate.Parameters.Name | Should -Be @("file", "process")
     }
 
+    It 'updates a help file again and backs up the previous version' {
+        $helpFile = $ch | Export-MarkdownCommandHelp -OutputFolder $TestDrive -Force
+        $path = $helpFile.FullName
+        $backupPath = "$path.bak"
+        $original = Get-Content -LiteralPath $path -Raw
+
+        Update-MarkdownCommandHelp -LiteralPath $path -ErrorAction Stop
+        Get-Content -LiteralPath $backupPath -Raw | Should -BeExactly $original
+
+        Add-Content -LiteralPath $path -Value ''
+        $previous = Get-Content -LiteralPath $path -Raw
+        $result = Update-MarkdownCommandHelp -LiteralPath $path -PassThru -ErrorAction Stop
+
+        $result.FullName | Should -BeExactly $path
+        Get-Content -LiteralPath $backupPath -Raw | Should -BeExactly $previous
+        (Import-MarkdownCommandHelp -LiteralPath $path).Title | Should -Be $ch.Title
+    }
+
+    It 'preserves an existing backup when NoBackup is specified' {
+        $helpFile = $ch | Export-MarkdownCommandHelp -OutputFolder $TestDrive -Force
+        $path = $helpFile.FullName
+        $backupPath = "$path.bak"
+        Set-Content -LiteralPath $backupPath -Value 'Existing backup' -NoNewline
+
+        Update-MarkdownCommandHelp -LiteralPath $path -NoBackup -ErrorAction Stop
+
+        Get-Content -LiteralPath $backupPath -Raw | Should -BeExactly 'Existing backup'
+        (Import-MarkdownCommandHelp -LiteralPath $path).Title | Should -Be $ch.Title
+    }
+
     It "Missing Inputs should be added" {
         $chCopy = [Microsoft.PowerShell.PlatyPS.Model.CommandHelp]::new($ch)
         $chCopy.Inputs.RemoveAt(0)
