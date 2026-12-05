@@ -41,13 +41,10 @@ namespace Microsoft.PowerShell.PlatyPS
             {
                 helpItem = help[0];
 
-                // If the description and examples are empty the help is auto-generated.
-                // So assume that no existing help content is available.
-                if (string.IsNullOrEmpty(GetStringFromDescriptionArray(helpItem.description)) &&
-                    string.IsNullOrEmpty(helpItem.examples))
-                {
-                    addDefaultStrings = true;
-                }
+                // Authored help can contain a synopsis without a description or examples.
+                addDefaultStrings = !help[0].TypeNames.Contains("MamlCommandHelpInfo") &&
+                    string.IsNullOrEmpty(GetStringFromDescriptionArray(helpItem.description)) &&
+                    helpItem.examples?.example is null;
             }
             else
             {
