@@ -48,7 +48,15 @@ namespace Microsoft.PowerShell.PlatyPS
             {
                 try
                 {
-                    var commandHelpObject = MarkdownConverter.GetCommandHelpFromMarkdownFile(path);
+                    var identity = MarkdownProbe.Identify(path);
+                    if (identity.IsModuleFile())
+                    {
+                        throw new ArgumentException($"'{path}' is a module help file. Use Import-MarkdownModuleFile to import it.");
+                    }
+
+                    identity.MarkdownContent.Reset();
+                    var commandHelpObject = MarkdownConverter.GetCommandHelpFromMarkdown(identity.MarkdownContent);
+                    commandHelpObject.Diagnostics.FileName = path;
                     WriteObject(commandHelpObject);
                 }
                 catch (Exception e)
