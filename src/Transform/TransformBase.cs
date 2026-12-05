@@ -806,55 +806,38 @@ namespace Microsoft.PowerShell.PlatyPS
 
         protected List<InputOutput> GetInputOutputItemsFromHelp(dynamic typesInfo)
         {
-            dynamic ioTypes = typesInfo;
-            List<InputOutput> itemList = new();
+            List<InputOutput> items = new();
+            IEnumerable<PSObject> entries = typesInfo as IEnumerable<PSObject> ?? MakePSObjectEnumerable(typesInfo);
+            foreach (dynamic ioType in entries)
+            {
+                string name = ioType.type?.name?.ToString()?.Trim() ?? string.Empty;
+                string description = GetStringFromDescriptionArray(ioType.description).Trim();
 
-            if (ioTypes is IEnumerable<PSObject>)
-            {
-                foreach (dynamic ioType in typesInfo)
+                // Comment-based help can put the type and its description in the same field.
+                if (description.Length == 0)
                 {
-                    string typeName = FixUpTypeName(ioType.type.name?.Split()?[0] ?? string.Empty, preserveArrays: true);
-                    if (! string.IsNullOrEmpty(typeName) && string.Compare(typeName, "None", true) != 0)
+                    int separator = name.IndexOf('\n');
+                    int inlineSeparator = name.IndexOf(". ", StringComparison.Ordinal);
+                    if (inlineSeparator >= 0 && (separator < 0 || inlineSeparator < separator))
                     {
-                        string description = GetStringFromDescriptionArray(ioType.description)?.Trim() ?? string.Empty;
-                        itemList.Add(new InputOutput(typeName, string.IsNullOrEmpty(description) ? Constants.FillInDescription : description));
+                        separator = inlineSeparator;
+                    }
+
+                    if (separator >= 0)
+                    {
+                        description = name.Substring(separator + 1).Trim();
+                        name = name.Substring(0, separator);
                     }
                 }
-            }
-            else if (ioTypes is PSObject)
-            {
-                if  (ioTypes.type.name is string name)
+
+                string typeName = FixUpTypeName(name, preserveArrays: true);
+                if (typeName.Length > 0 && !typeName.Equals("None", StringComparison.OrdinalIgnoreCase))
                 {
-                    name = name.Trim();
-                    // Sometimes, help will return lines which have embedded newlines.
-                    // these are really multiple entries, so split them here.
-                    if (name.IndexOf("\n") == -1 && string.Compare(name, "None", true) != 0)
-                    {
-                        itemList.Add(new InputOutput(FixUpTypeName(name, preserveArrays: true), Constants.FillInDescription));
-                    }
-                    else
-                    {
-                        foreach(var tName in name.Replace("\\r","").Split('\n'))
-                        {
-                            if (string.Compare(tName, "None", true) != 0)
-                            {
-                                itemList.Add(new InputOutput(FixUpTypeName(tName, preserveArrays: true), Constants.FillInDescription));
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    string typeName = FixUpTypeName(ioTypes.type.name.ToString(), preserveArrays: true);
-                    if (! string.IsNullOrEmpty(typeName) && string.Compare(typeName, "None", true) != 0)
-                    {
-                        string description = GetStringFromDescriptionArray(ioTypes.description).Trim();
-                        itemList.Add(new InputOutput(typeName, string.IsNullOrEmpty(description) ? Constants.FillInDescription : description));
-                    }
+                    items.Add(new InputOutput(typeName, description.Length > 0 ? description : Constants.FillInDescription));
                 }
             }
 
-            return itemList;
+            return items;
         }
 
         // We have to remove carriage returns that might be present from help

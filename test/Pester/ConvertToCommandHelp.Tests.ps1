@@ -12,6 +12,46 @@ Describe "New-CommandHelp tests" {
         $result | Should -BeOfType "Microsoft.PowerShell.PlatyPS.Model.CommandHelp"
     }
 
+    It 'preserves comment-based input and output descriptions' {
+        function Get-PlatyPSDocumentedTypes {
+            <#
+            .SYNOPSIS
+                Provides documented output.
+            .DESCRIPTION
+                A function with input and output help.
+            .INPUTS
+                System.String
+
+                Input text, including commas.
+            .OUTPUTS
+                System.IO.FileInfo
+
+                One file object, ready for processing.
+
+                A second paragraph.
+            .OUTPUTS
+                System.String. A second output type.
+            .OUTPUTS
+                System.Int32
+            #>
+            [CmdletBinding()]
+            param()
+        }
+
+        $helpItem = New-CommandHelp -CommandInfo (Get-Command Get-PlatyPSDocumentedTypes) -ErrorAction Stop
+
+        $helpItem.Inputs.Typename | Should -Be 'System.String'
+        $helpItem.Inputs[0].Description | Should -BeExactly 'Input text, including commas.'
+        $helpItem.Outputs.Typename | Should -Be @('System.IO.FileInfo', 'System.String', 'System.Int32')
+        $helpItem.Outputs[0].Description | Should -Match '^One file object, ready for processing\.\r?\n\r?\nA second paragraph\.$'
+        $helpItem.Outputs[1].Description | Should -BeExactly 'A second output type.'
+        $helpItem.Outputs[2].Description | Should -BeExactly '{{ Fill in the Description }}'
+
+        $markdownFile = $helpItem | Export-MarkdownCommandHelp -OutputFolder $TestDrive
+        Get-Content -LiteralPath $markdownFile.FullName |
+            Should -Contain 'One file object, ready for processing.'
+    }
+
     It "Should have the appropriate metadata properties and values '<key> = <value>'" -TestCases @(
         @{ Key = "document type"; Value = "cmdlet" }
         @{ Key = "title"; Value = "New-CommandHelp" }
