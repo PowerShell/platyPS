@@ -20,6 +20,23 @@ Describe 'Import-MarkdownCommandHelp Tests' {
         $badMarkdown.FullyQualifiedErrorId | Should -Be "FailedToImportMarkdown,Microsoft.PowerShell.PlatyPS.ImportMarkdownHelpCommand"
     }
 
+    It 'reports a module page and still exports valid command help from the batch' {
+        $legacyPage = Join-Path $assetDir 'CimCmdlets2.md'
+        $modulePage = Import-MarkdownModuleFile -Path $legacyPage |
+            Export-MarkdownModuleFile -OutputFolder $TestDrive
+        $output = Join-Path $TestDrive 'maml'
+
+        $mamlFile = Import-MarkdownCommandHelp -Path @($modulePage.FullName, $goodMarkdownPath) `
+            -ErrorAction SilentlyContinue -ErrorVariable importErrors |
+            Export-MamlCommandHelp -OutputFolder $output -ErrorAction Stop
+
+        $importErrors | Should -HaveCount 1
+        $importErrors[0].TargetObject | Should -Be $modulePage.FullName
+        $importErrors[0].Exception.Message | Should -Match 'Import-MarkdownModuleFile'
+        $mamlFile.Name | Should -Be 'Microsoft.PowerShell.Commands.Utility.dll-Help.xml'
+        $mamlFile.FullName | Should -Exist
+    }
+
     Context 'Validate metadata of the imported commandhelp object' {
         BeforeAll {
             $result = Import-MarkdownCommandHelp -Path $goodMarkdownPath
