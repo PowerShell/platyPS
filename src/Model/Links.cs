@@ -33,8 +33,12 @@ namespace Microsoft.PowerShell.PlatyPS.Model
 
         internal string ToRelatedLinksString(string fmt)
         {
-            // return $"[{LinkText}]({Uri})";
-            return string.Format(fmt, LinkText, Uri);
+            if (string.IsNullOrWhiteSpace(Uri))
+            {
+                return $"- {LinkText}";
+            }
+
+            return string.Format(fmt, string.IsNullOrWhiteSpace(LinkText) ? Uri : LinkText, Uri);
         }
 
         public bool Equals(Links other)
