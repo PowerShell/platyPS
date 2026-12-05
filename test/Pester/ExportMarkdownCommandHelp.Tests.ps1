@@ -257,3 +257,42 @@ Describe "Export-MarkdownCommandHelp" {
         }
     }
 }
+
+Describe 'Comment-based related links' {
+    It 'exports and reimports URL-only and text-only comment-based links' {
+        $fixture = Join-Path $TestDrive 'RelatedLinkHelp.psm1'
+        @'
+function Get-PlatyPSLinkedHelp {
+    <#
+    .SYNOPSIS
+        Provides a command with related links.
+    .DESCRIPTION
+        A description.
+    .LINK
+        https://example.com/docs
+    .LINK
+        about_CommonParameters
+    #>
+    [CmdletBinding()]
+    param()
+}
+'@ | Set-Content -LiteralPath $fixture
+        $module = Import-Module $fixture -PassThru
+        try {
+            $file = New-CommandHelp -CommandInfo (Get-Command Get-PlatyPSLinkedHelp) |
+                Export-MarkdownCommandHelp -OutputFolder $TestDrive -Force
+            $lines = Get-Content -LiteralPath $file.FullName
+            $lines | Should -Contain '- [https://example.com/docs](https://example.com/docs)'
+            $lines | Should -Contain '- about_CommonParameters'
+
+            $links = (Import-MarkdownCommandHelp -LiteralPath $file.FullName).RelatedLinks
+            $links.Count | Should -Be 2
+            $links[0].Uri | Should -BeExactly 'https://example.com/docs'
+            $links[0].LinkText | Should -BeExactly 'https://example.com/docs'
+            $links[1].Uri | Should -BeExactly ''
+            $links[1].LinkText | Should -BeExactly 'about_CommonParameters'
+        } finally {
+            Remove-Module $module
+        }
+    }
+}

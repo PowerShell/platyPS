@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Markdig.Syntax;
@@ -924,12 +925,26 @@ namespace Microsoft.PowerShell.PlatyPS
             if (md.GetCurrent() is ListBlock lb)
             {
                 diagnostics.Add(new DiagnosticMessage(DiagnosticMessageSource.Links, "Found related links as unordered list.", DiagnosticSeverity.Information, "", md.GetTextLine(start)));
-                foreach(var inlineLink in lb.Descendants<LinkInline>())
+                foreach (var item in lb.OfType<ListItemBlock>())
                 {
-                    string url = inlineLink.Url is null ?  string.Empty : inlineLink.Url;
-                    string linkText = inlineLink.FirstChild is null ? string.Empty : inlineLink.FirstChild.ToString();
-                    diagnostics.Add(new DiagnosticMessage(DiagnosticMessageSource.Links, $"adding link [{linkText}]({url})", DiagnosticSeverity.Information, "", md.GetTextLine(start)));
-                    links.Add(new Links(url, linkText));
+                    int previousCount = links.Count;
+                    foreach (var inlineLink in item.Descendants<LinkInline>())
+                    {
+                        string url = inlineLink.Url ?? string.Empty;
+                        string linkText = inlineLink.FirstChild?.ToString() ?? string.Empty;
+                        diagnostics.Add(new DiagnosticMessage(DiagnosticMessageSource.Links, $"adding link [{linkText}]({url})", DiagnosticSeverity.Information, "", md.GetTextLine(start)));
+                        links.Add(new Links(url, linkText));
+                    }
+
+                    if (links.Count == previousCount)
+                    {
+                        var paragraph = item.OfType<ParagraphBlock>().FirstOrDefault();
+                        string linkText = ExtractFullTextFromInline(paragraph?.Inline);
+                        if (linkText.Length > 0)
+                        {
+                            links.Add(new Links(string.Empty, linkText));
+                        }
+                    }
                 }
             }
 
