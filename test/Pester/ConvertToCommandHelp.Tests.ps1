@@ -40,6 +40,20 @@ function Get-PlatyPSExampleOnly {
         }
     }
 
+    It 'preserves a synopsis when it is the only comment-based help section' {
+        function Get-PlatyPSSynopsisOnly {
+            <#
+            .SYNOPSIS
+                Authored synopsis.
+            #>
+            [CmdletBinding()]
+            param()
+        }
+
+        $helpItem = New-CommandHelp -CommandInfo (Get-Command Get-PlatyPSSynopsisOnly) -ErrorAction Stop
+        $helpItem.Synopsis | Should -BeExactly 'Authored synopsis.'
+    }
+
     It "Should have the appropriate metadata properties and values '<key> = <value>'" -TestCases @(
         @{ Key = "document type"; Value = "cmdlet" }
         @{ Key = "title"; Value = "New-CommandHelp" }
