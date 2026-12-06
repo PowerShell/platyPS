@@ -144,6 +144,29 @@ Describe "Export-MamlCommandHelp tests" {
             $maml | Should -BeLike '*<maml:uri>https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/get-date?view=powershell-7.4&amp;WT.mc_id=ps-gethelp</maml:uri>*'
         }
 
+        It "Preserves documented default parameter values in MAML" {
+            $command = Import-MarkdownCommandHelp -Path (Join-Path $assetDir 'Get-Date.V2.md')
+            $command.Examples.Clear()
+            $command.Parameters.Where({ $_.Name -eq 'Date' })[0].DefaultValue = 'today & tomorrow'
+            $command.Parameters.Where({ $_.Name -eq 'DisplayHint' })[0].DefaultValue = ''
+            $mamlFile = $command | Export-MamlCommandHelp -OutputFolder "$outputDirectory/default-values" -Force
+
+            $document = [xml](Get-Content -LiteralPath $mamlFile -Raw)
+            $ns = [System.Xml.XmlNamespaceManager]::new($document.NameTable)
+            foreach ($prefix in 'maml', 'command', 'dev') {
+                $ns.AddNamespace($prefix, $document.DocumentElement.GetNamespaceOfPrefix($prefix))
+            }
+
+            $parameters = '//command:parameters/command:parameter'
+            $document.SelectSingleNode("${parameters}[maml:name='Date']/dev:defaultValue", $ns).InnerText |
+                Should -BeExactly 'today & tomorrow'
+            $document.SelectSingleNode("${parameters}[maml:name='DisplayHint']/dev:defaultValue", $ns) |
+                Should -BeNullOrEmpty
+
+            $imported = Import-MamlHelp -Path $mamlFile
+            $imported.Parameters.Where({ $_.Name -eq 'Date' }).DefaultValue | Should -BeExactly 'today & tomorrow'
+        }
+
         It "Should have the proper aliases for Get-Date" {
             $xml2.SelectNodes('//command:command', $ns2).Where({$_.details.name -eq "Get-Date"}).Parameters.parameter.
                   Where({$_.Name -in @('Date', 'UnixTimeSeconds')}).aliases | Should -Be 'LastWriteTime', 'UnixTime'

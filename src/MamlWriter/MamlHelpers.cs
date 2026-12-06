@@ -215,6 +215,7 @@ namespace Microsoft.PowerShell.PlatyPS.MAML
             newParameter.Value = GetParameterValue(parameter);
             newParameter.Type = new DataType() { Name = parameter.Type };
             newParameter.SupportsPipelineInput = GetPipelineInputType(parameter);
+            newParameter.DefaultValue = string.IsNullOrEmpty(parameter.DefaultValue) ? null : parameter.DefaultValue;
 
             if (parameter.Description is not null)
             {
