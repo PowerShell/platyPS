@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation.
+// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System;
@@ -20,8 +20,9 @@ namespace Microsoft.PowerShell.PlatyPS.MarkdownWriter
         /// Initialize the writer with settings.
         /// </summary>
         /// <param name="settings">Settings needs for the markdown writer.</param>
-        internal CommandHelpMarkdownWriter(WriterSettings settings)
+        internal CommandHelpMarkdownWriter(WriterSettings settings, bool omitEmptyAliases = false)
         {
+            this.omitEmptyAliases = omitEmptyAliases;
             string path = settings.DestinationPath;
 
             if (string.IsNullOrEmpty(path))
@@ -35,6 +36,8 @@ namespace Microsoft.PowerShell.PlatyPS.MarkdownWriter
                 sb = Constants.StringBuilderPool.Get();
             }
         }
+
+        private readonly bool omitEmptyAliases;
 
         // Write the Metadata information.
         internal override void WriteMetadataHeader(CommandHelp help, Hashtable? metadata = null)
@@ -92,7 +95,11 @@ namespace Microsoft.PowerShell.PlatyPS.MarkdownWriter
 
         internal override void WriteAliases(CommandHelp help)
         {
-            // No matter what, we need to write the alias header.
+            if (omitEmptyAliases && string.IsNullOrEmpty(help?.Aliases))
+            {
+                return;
+            }
+
             sb.AppendLine(Constants.mdAliasHeader);
             sb.AppendLine();
             if (help is null)

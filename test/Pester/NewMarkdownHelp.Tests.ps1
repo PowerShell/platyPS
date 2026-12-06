@@ -621,7 +621,6 @@ Write-Host 'Hello World!'
         It "Should contain the header '<line>'" -TestCases @(
             @{ line = "## SYNOPSIS" }
             @{ line = "## SYNTAX" }
-            @{ line = "## ALIASES" }
             @{ line = "## DESCRIPTION" }
             @{ line = "## EXAMPLES" }
             @{ line = "## PARAMETERS" }
@@ -644,7 +643,6 @@ Write-Host 'Hello World!'
         It "The order of the header lines should be correct" {
             $correctOrder = "## SYNOPSIS",
                 "## SYNTAX",
-                "## ALIASES",
                 "## DESCRIPTION",
                 "## EXAMPLES",
                 "## PARAMETERS",
@@ -656,16 +654,17 @@ Write-Host 'Hello World!'
             $observedOrder | Should -Be $correctOrder
         }
 
-        It "The alias section should contain the proper boiler-plate" {
-            $expectedMessage = "This cmdlet has the following aliases,"
-            $observedLine = ""
-            for($i = 0; $i -lt $lines.count; $i++) {
-                if ($lines[$i] -eq "## ALIASES") {
-                    $observedLine = $lines[$i+2]
-                    break
-                }
-            }
-            $observedLine | Should -BeExactly $expectedMessage
+        It 'omits the aliases section for a command with no aliases' {
+            $lines | Should -Not -Contain '## ALIASES'
+        }
+
+        It 'includes existing aliases for the command' {
+            function Test-PlatyPSAliasTarget { [CmdletBinding()] param() }
+            Set-Alias -Name platy-test-alias -Value Test-PlatyPSAliasTarget
+
+            $file = New-MarkdownCommandHelp -Command (Get-Command Test-PlatyPSAliasTarget) -OutputFolder $TestDrive -Force
+            $helpObject = Import-MarkdownCommandHelp -Path $file
+            $helpObject.Aliases.Trim() | Should -Be 'platy-test-alias'
         }
     }
 
