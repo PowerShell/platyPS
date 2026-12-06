@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation.
+// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System;
@@ -32,6 +32,9 @@ namespace Microsoft.PowerShell.PlatyPS
 
         [Parameter()]
         public SwitchParameter Force { get; set; }
+
+        [Parameter()]
+        public SwitchParameter NoModuleFolder { get; set; }
 
         [Parameter]
         [ValidateNotNullOrEmpty]
@@ -179,6 +182,23 @@ namespace Microsoft.PowerShell.PlatyPS
 
             // Group the commands by Module Name
             var commandGroup = cmdHelpObjs.GroupBy(c => c.ModuleName);
+            if (NoModuleFolder)
+            {
+                var names = cmdHelpObjs.Select(help => help.Title);
+                if (WithModulePage)
+                {
+                    names = names.Concat(commandGroup.Select(group => group.Key));
+                }
+
+                var duplicate = names.GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .FirstOrDefault(group => group.Count() > 1);
+                if (duplicate is not null)
+                {
+                    ThrowTerminatingError(new ErrorRecord(
+                        new InvalidOperationException($"Multiple help pages would write '{duplicate.Key}.md'."),
+                        "DuplicateHelpFile", ErrorCategory.InvalidArgument, duplicate.Key));
+                }
+            }
             foreach(var group in commandGroup)
             {
                 if (group.Count() < 1)
@@ -187,7 +207,7 @@ namespace Microsoft.PowerShell.PlatyPS
                 }
 
                 string moduleName = group.First<CommandHelp>().ModuleName;
-                string moduleFolder = Path.Combine(outputFolderBase, moduleName);
+                string moduleFolder = NoModuleFolder ? outputFolderBase : Path.Combine(outputFolderBase, moduleName);
                 CultureInfo locale = group.First<CommandHelp>().Locale;
                 ModuleFileInfo moduleFileInfo;
 
@@ -221,8 +241,7 @@ namespace Microsoft.PowerShell.PlatyPS
                 List<ModuleCommandInfo> mciList = new();
                 foreach(var cmdHelp in group)
                 {
-                    moduleName = cmdHelp.ModuleName;
-                    moduleFolder = Path.Combine(outputFolderBase, moduleName);
+
                     string synopsis = cmdHelp.Synopsis;
                     var mci = new ModuleCommandInfo()
                     {

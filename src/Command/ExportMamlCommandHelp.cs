@@ -32,6 +32,9 @@ namespace Microsoft.PowerShell.PlatyPS
         [Parameter()]
         public SwitchParameter Force { get; set; }
 
+        [Parameter()]
+        public SwitchParameter NoModuleFolder { get; set; }
+
         [Parameter(Mandatory = true, Position = 1)]
         public string OutputFolder { get; set; } = string.Empty;
 
@@ -69,9 +72,22 @@ namespace Microsoft.PowerShell.PlatyPS
                 ThrowTerminatingError(new ErrorRecord(new InvalidOperationException("outputDirectory is null"), "OutputFolderNotFound", ErrorCategory.InvalidOperation, OutputFolder));
             }
 
-            // emit a MAML file for each group of CommandHelp objects
-            var helpGroup = _commandHelps.GroupBy(c => c?.ExternalHelpFile ?? c?.ModuleName)
-                                         .OrderBy(g => g.Key);
+            // Emit one MAML file for each destination.
+            var helpGroup = NoModuleFolder
+                ? _commandHelps.GroupBy(help => (string?)(help.ExternalHelpFile ?? $"{help.ModuleName}-Help.xml"), StringComparer.OrdinalIgnoreCase).OrderBy(group => group.Key)
+                : _commandHelps.GroupBy(help => help?.ExternalHelpFile ?? help?.ModuleName).OrderBy(group => group.Key);
+            if (NoModuleFolder)
+            {
+                var duplicate = helpGroup.FirstOrDefault(group =>
+                    group.Select(help => help.ModuleName).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1);
+                if (duplicate is not null)
+                {
+                    ThrowTerminatingError(new ErrorRecord(
+                        new InvalidOperationException($"Help from multiple modules would write '{duplicate.Key}'."),
+                        "DuplicateHelpFile", ErrorCategory.InvalidArgument, duplicate.Key));
+                }
+            }
+
             foreach(var group in helpGroup)
             {
                 string moduleName = group.First().ModuleName;
@@ -82,7 +98,7 @@ namespace Microsoft.PowerShell.PlatyPS
                     continue;
                 }
 
-                var moduleMamlBasePath = Path.Combine(outputDirectory?.FullName, moduleName);
+                var moduleMamlBasePath = NoModuleFolder ? outputDirectory!.FullName : Path.Combine(outputDirectory?.FullName, moduleName);
                 var moduleMamlPath = Path.Combine(moduleMamlBasePath, helpFileName);
                 var helpInfos = MamlConversionHelper.ConvertCommandHelpToMamlHelpItems(group.ToList<CommandHelp>());
                 // Convert the command help to MAML and write the file
