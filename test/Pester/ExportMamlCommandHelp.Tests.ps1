@@ -99,6 +99,20 @@ Describe "Export-MamlCommandHelp tests" {
             $xml.SelectNodes('//command:command', $ns).Where({$_.details.name -eq "Out-Null"}).Parameters.parameter.Count | Should -Be 1
         }
 
+        It "Preserves example text when exporting and re-importing Markdown help" {
+            $source = Import-MarkdownCommandHelp -Path (Join-Path $assetDir 'Get-Date.V2.md')
+            $mamlFile = $source | Export-MamlCommandHelp -OutputFolder "$outputDirectory/example-roundtrip" -Force
+            $roundTrip = Import-MamlHelp -Path $mamlFile -ErrorAction Stop
+
+            $roundTrip.Examples.Count | Should -Be $source.Examples.Count
+            for ($index = 0; $index -lt $source.Examples.Count; $index++) {
+                $original = $source.Examples[$index]
+                $example = $roundTrip.Examples[$index]
+                $example.Title | Should -BeExactly ($original.Title -replace '^Example \d+: ', '')
+                ($example.Remarks -replace '\r\n', "`n") | Should -BeExactly ($original.Remarks -replace '\r\n', "`n")
+            }
+        }
+
         It "Should have the proper number of examples" {
             $xml2.SelectNodes('//command:command', $ns2).Where({$_.details.name -eq "Get-Date"}).examples.example.Count | Should -Be 10
         }
