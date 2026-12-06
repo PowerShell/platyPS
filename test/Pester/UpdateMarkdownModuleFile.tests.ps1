@@ -55,6 +55,23 @@ Describe "Update-MarkdownModuleFile tests" {
         }
     }
 
+    It 'updates explicit help metadata and retains it on later updates' {
+        $path = Join-Path $TestDrive 'metadata-update.md'
+        Copy-Item -LiteralPath "$PSScriptRoot/assets/Microsoft.PowerShell.Utility.md" -Destination $path
+        $commandHelp = Import-MarkdownCommandHelp "$PSScriptRoot/assets/get-date.md"
+
+        Update-MarkdownModuleFile -Path $path -CommandHelp $commandHelp -NoBackup -Force `
+            -HelpInfoUri 'https://example.org/updated-help' -HelpVersion '2.0.0'
+        $updated = Import-MarkdownModuleFile -Path $path
+        $updated.Metadata['HelpInfoUri'] | Should -Be 'https://example.org/updated-help'
+        $updated.Metadata['Help Version'] | Should -Be '2.0.0'
+
+        Update-MarkdownModuleFile -Path $path -CommandHelp $commandHelp -NoBackup -Force
+        $retained = Import-MarkdownModuleFile -Path $path
+        $retained.Metadata['HelpInfoUri'] | Should -Be 'https://example.org/updated-help'
+        $retained.Metadata['Help Version'] | Should -Be '2.0.0'
+    }
+
     Context "Setup tests" {
         BeforeAll {
             $lmf = Import-MarkdownModuleFile "${testDrive}/testModule/testModule.md"

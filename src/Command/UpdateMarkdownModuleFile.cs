@@ -141,6 +141,16 @@ namespace Microsoft.PowerShell.PlatyPS
                 MetadataUtils.MergeNewModulefileMetadata(Metadata, newModuleFile);
             }
 
+            if (MyInvocation.BoundParameters.ContainsKey(nameof(HelpInfoUri)))
+            {
+                newModuleFile.Metadata["HelpInfoUri"] = HelpInfoUri;
+            }
+
+            if (MyInvocation.BoundParameters.ContainsKey(nameof(HelpVersion)))
+            {
+                newModuleFile.Metadata["Help Version"] = HelpVersion.ToString();
+            }
+
             newModuleFile.Metadata["ms.date"] = DateTime.Now.ToString("MM/dd/yyyy");
             CultureInfo locale = string.IsNullOrEmpty(Locale) ? newModuleFile.Locale : CultureInfo.GetCultureInfo(Locale);
 
