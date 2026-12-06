@@ -190,6 +190,7 @@ namespace Microsoft.PowerShell.PlatyPS.Model
             metadata.Type = Type;
             metadata.VariableLength = VariableLength;
             metadata.SupportsWildcards = SupportsWildcards;
+            metadata.HelpMessage = HelpMessage;
 
             if (AcceptedValues is not null && AcceptedValues.Count > 0)
             {

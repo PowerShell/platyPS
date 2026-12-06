@@ -152,6 +152,15 @@ namespace Microsoft.PowerShell.PlatyPS
             return true;
         }
 
+        private static bool StartsWithHelpMessage(string description, string helpMessage)
+        {
+            return !string.IsNullOrEmpty(helpMessage)
+                && description.StartsWith(helpMessage, StringComparison.Ordinal)
+                && (description.Length == helpMessage.Length
+                    || description[helpMessage.Length] == '\r'
+                    || description[helpMessage.Length] == '\n');
+        }
+
         /// <summary>
         /// Merge the parameters from the help and the command.
         /// </summary>
@@ -253,8 +262,16 @@ namespace Microsoft.PowerShell.PlatyPS
                         diagnosticMessages.Add(new DiagnosticMessage(DiagnosticMessageSource.Merge, $"Parameter {pName} has no description in the help.", DiagnosticSeverity.Warning, "TryGetMergedParameters", -1));
                         description = cmdParam.Description;
                     }
+                    else if (!string.IsNullOrEmpty(helpParam.HelpMessage)
+                        && string.Equals(cmdParam.Description, cmdParam.HelpMessage, StringComparison.Ordinal)
+                        && StartsWithHelpMessage(description, helpParam.HelpMessage))
+                    {
+                        description = cmdParam.HelpMessage + description.Substring(helpParam.HelpMessage.Length);
+                    }
                     else if (!string.Equals(cmdParam.Description, templateDescription, StringComparison.OrdinalIgnoreCase)
-                     && !string.Equals(helpParam.Description, cmdParam.Description, StringComparison.OrdinalIgnoreCase))
+                     && !string.Equals(helpParam.Description, cmdParam.Description, StringComparison.OrdinalIgnoreCase)
+                     && !(string.Equals(cmdParam.Description, cmdParam.HelpMessage, StringComparison.Ordinal)
+                         && StartsWithHelpMessage(description, cmdParam.HelpMessage)))
                     {
                         diagnosticMessages.Add(new DiagnosticMessage(DiagnosticMessageSource.Merge, $"Parameter {pName} has the different description in the help and the command. Concatinating.", DiagnosticSeverity.Information, "TryGetMergedParameters", -1));
                         description = string.Join(Environment.NewLine, helpParam.Description, cmdParam.Description);

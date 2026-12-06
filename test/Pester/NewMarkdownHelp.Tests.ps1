@@ -479,6 +479,35 @@ Write-Host 'Hello World!'
         }
     }
 
+    Context 'Updating parameter HelpMessage' {
+        It 'keeps the HelpMessage and authored context without duplication' {
+            function Test-ParameterHelpMessage {
+                [CmdletBinding()]
+                param([Parameter(HelpMessage = 'Initial help text.')][string]$Name)
+            }
+
+            $file = New-MarkdownCommandHelp -CommandInfo (Get-Command Test-ParameterHelpMessage) -OutputFolder $TestDrive -Force
+            $content = Get-Content -LiteralPath $file -Raw
+            $content = $content -replace '(?m)^Initial help text\.(?=\r?$)', "Initial help text.`n`nAdditional authored context."
+            Set-Content -LiteralPath $file -Value $content -NoNewline
+
+            Update-MarkdownCommandHelp -Path $file -NoBackup
+            $parameter = (Import-MarkdownCommandHelp $file).Parameters.Where({ $_.Name -eq 'Name' })[0]
+            $parameter.HelpMessage | Should -Be 'Initial help text.'
+            ($parameter.Description -replace "\r\n","`n") | Should -Be "Initial help text.`n`nAdditional authored context."
+
+            function Test-ParameterHelpMessage {
+                [CmdletBinding()]
+                param([Parameter(HelpMessage = 'Updated help text.')][string]$Name)
+            }
+
+            Update-MarkdownCommandHelp -Path $file -NoBackup
+            $parameter = (Import-MarkdownCommandHelp $file).Parameters.Where({ $_.Name -eq 'Name' })[0]
+            $parameter.HelpMessage | Should -Be 'Updated help text.'
+            ($parameter.Description -replace "\r\n","`n") | Should -Be "Updated help text.`n`nAdditional authored context."
+        }
+    }
+
     Context 'Dynamic parameters' {
 
         function global:Test-DynamicParameterSet {
