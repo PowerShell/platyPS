@@ -22,8 +22,8 @@ namespace Microsoft.PowerShell.PlatyPS
         [SupportsWildcards]
         public string[] Path { get; set; } = Array.Empty<string>();
 
-        [Parameter(Mandatory=true, ValueFromPipeline=true, ParameterSetName= "LiteralPath")]
-        [Alias("PSPath", "LP")]
+        [Parameter(Mandatory = true, ValueFromPipelineByPropertyName = true, ParameterSetName = "LiteralPath")]
+        [Alias("PSPath", "LP", "FilePath")]
         [ValidateNotNullOrEmpty]
         public string[] LiteralPath { get; set; } = Array.Empty<string>();
 
