@@ -40,6 +40,57 @@ Describe "New-CommandHelp tests" {
         $chs.title | Should -Be $cmdInfo.Name
     }
 
+    Context "Strict mode" {
+        It "Generates help when the function has no authored help" {
+            function Get-StrictModeUndocumentedCommand {
+                param([string] $Name)
+                $Name
+            }
+
+            $help = & {
+                Set-StrictMode -Version Latest
+                Get-Command Get-StrictModeUndocumentedCommand | New-CommandHelp -ErrorAction Stop
+            }
+
+            $help.Title | Should -BeExactly 'Get-StrictModeUndocumentedCommand'
+            $help.Parameters.Name | Should -Contain 'Name'
+            $help.RelatedLinks | Should -BeNullOrEmpty
+        }
+
+        It "Preserves authored help when optional sections are absent" {
+            function Get-StrictModeDocumentedCommand {
+                <#
+                .SYNOPSIS
+                A function with partial help.
+                .INPUTS
+                System.String
+                .OUTPUTS
+                System.IO.FileInfo
+                .EXAMPLE
+                Get-StrictModeDocumentedCommand
+                .LINK
+                Get-Item
+                .LINK
+                https://example.org/help
+                #>
+                param([string] $Name)
+                $Name
+            }
+
+            $help = & {
+                Set-StrictMode -Version Latest
+                Get-Command Get-StrictModeDocumentedCommand | New-CommandHelp -ErrorAction Stop
+            }
+
+            $help.Synopsis | Should -BeExactly 'A function with partial help.'
+            $help.Inputs.Typename | Should -Contain 'System.String'
+            $help.Outputs.Typename | Should -Contain 'System.IO.FileInfo'
+            $help.Examples[0].Remarks | Should -Match 'Get-StrictModeDocumentedCommand'
+            $help.RelatedLinks[0].LinkText | Should -BeExactly 'Get-Item'
+            $help.RelatedLinks[1].Uri | Should -BeExactly 'https://example.org/help'
+        }
+    }
+
     Context "Parameter validation" {
         BeforeAll {
             $cmd = Get-Command Get-Command
