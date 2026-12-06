@@ -638,7 +638,13 @@ namespace Microsoft.PowerShell.PlatyPS
             parameter.ParameterSets.ForEach(x => x.IsRequired = required);
             parameter.VariableLength = variableLength;
             parameter.SupportsWildcards = globbing;
-            parameter.Aliases = aliases is not null ? new List<string> { aliases } : new List<string>();
+            if (aliases is not null && !string.Equals(aliases.Trim(), Constants.NoneString, StringComparison.OrdinalIgnoreCase))
+            {
+                parameter.Aliases = aliases.Split(Constants.Comma)
+                    .Select(alias => alias.Trim())
+                    .Where(alias => alias.Length > 0)
+                    .ToList();
+            }
 
             // need to go the end of command:parameter
             if (reader.ReadState != ReadState.EndOfFile)
