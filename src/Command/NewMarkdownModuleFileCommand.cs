@@ -96,7 +96,7 @@ namespace Microsoft.PowerShell.PlatyPS
 
                 string moduleName = group.First<CommandHelp>().ModuleName;
                 string moduleFolder = Path.Combine(outputFolderBase, moduleName);
-                CultureInfo locale = group.First<CommandHelp>().Locale;
+                CultureInfo locale = string.IsNullOrEmpty(Locale) ? group.First<CommandHelp>().Locale : CultureInfo.GetCultureInfo(Locale);
                 ModuleFileInfo moduleFileInfo;
 
                 var psModuleInfo = GetModuleInfo(moduleName);
@@ -111,7 +111,7 @@ namespace Microsoft.PowerShell.PlatyPS
                 }
                 else
                 {
-                    moduleFileInfo = new($"{moduleName} Module", moduleName, group.First<CommandHelp>().Locale)
+                    moduleFileInfo = new($"{moduleName} Module", moduleName, locale)
                     {
                         Description = "{{ Add module description here. }}"
                     };
@@ -152,6 +152,29 @@ namespace Microsoft.PowerShell.PlatyPS
                 }
                 else
                 {
+                    if (Metadata is not null)
+                    {
+                        var protectedKeys = MetadataUtils.WarnBadKeys(this, Metadata);
+                        foreach (DictionaryEntry entry in Metadata)
+                        {
+                            string key = entry.Key.ToString();
+                            if (!protectedKeys.Contains(key))
+                            {
+                                moduleFileInfo.Metadata[key] = entry.Value;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(HelpInfoUri))
+                    {
+                        moduleFileInfo.Metadata["HelpInfoUri"] = HelpInfoUri;
+                    }
+
+                    if (!string.IsNullOrEmpty(Locale))
+                    {
+                        moduleFileInfo.Metadata["Locale"] = locale.Name;
+                    }
+
                     // Update the help version in the module metadata
                     moduleFileInfo.Metadata["Help Version"] = HelpVersion.ToString();
                     WriteObject(this.InvokeProvider.Item.Get(modulePageWriter.Write(moduleFileInfo).FullName));
