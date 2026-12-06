@@ -11,6 +11,7 @@ using System.Management.Automation;
 using System.Management.Automation.Language;
 using System.Text;
 using System.Xml;
+using System.Xml.Linq;
 
 using Microsoft.PowerShell.PlatyPS.Model;
 using Microsoft.PowerShell.PlatyPS.YamlWriter;
@@ -178,88 +179,48 @@ namespace Microsoft.PowerShell.PlatyPS
 
             if (reader.ReadToFollowing(Constants.MamlCommandExamplesTag))
             {
-                int exampleCounter = 1;
-
-                if (reader.ReadToDescendant(Constants.MamlCommandExampleTag))
+                using XmlReader examplesReader = reader.ReadSubtree();
+                while (examplesReader.ReadToFollowing(Constants.MamlCommandExampleTag))
                 {
-                    do
-                    {
-                        examples.Add(ReadExample(reader.ReadSubtree(), exampleCounter));
-
-                        reader.ReadEndElement();
-
-                        exampleCounter++;
-                    } while (reader.ReadToNextSibling(Constants.MamlCommandExampleTag));
+                    using XmlReader exampleReader = examplesReader.ReadSubtree();
+                    examples.Add(ReadExample(XElement.Load(exampleReader), examples.Count + 1));
                 }
             }
 
             return examples;
         }
 
-        private Example ReadExample(XmlReader reader, int exampleCounter)
+        private Example ReadExample(XElement example, int exampleCounter)
         {
-            string? title = null;
-            string? code = null;
-
-            if (reader.ReadToFollowing(Constants.MamlTitleTag))
+            XNamespace maml = MAML.Constants.XmlNamespace.MAML;
+            XNamespace dev = MAML.Constants.XmlNamespace.Dev;
+            string? title = (string?)example.Element(maml + "title");
+            if (title is null)
             {
-                title = reader.ReadElementContentAsString().Trim(' ', '-').Replace($"Example {exampleCounter}: ", string.Empty);
+                throw new InvalidDataException("Invalid example data");
             }
 
-            if (reader.ReadToFollowing(Constants.MamlDevCodeTag))
+            title = title.Trim(' ', '-').Replace($"Example {exampleCounter}: ", string.Empty);
+            string? code = (string?)example.Element(dev + "code");
+            string remarks = string.Join(Environment.NewLine,
+                example.Element(dev + "remarks")?.Elements(maml + "para")
+                    .Select(para => para.Value.Trim()).Where(text => text.Length > 0)
+                ?? Enumerable.Empty<string>());
+
+            if (!string.IsNullOrEmpty(code))
             {
-                code = reader.ReadElementContentAsString();
+                remarks = $"{remarks}{Environment.NewLine}{Environment.NewLine}```powershell{Environment.NewLine}{code}{Environment.NewLine}```";
+            }
+            else if (remarks.Length == 0)
+            {
+                // PlatyPS exports Markdown example content in the introduction. U+0080 marks a blank line.
+                remarks = string.Join(Environment.NewLine,
+                    example.Element(maml + "introduction")?.Elements(maml + "para")
+                        .Select(para => para.Value.Trim()).Select(text => text == "\u0080" ? string.Empty : text)
+                    ?? Enumerable.Empty<string>());
             }
 
-            StringBuilder remarks = Constants.StringBuilderPool.Get();
-
-            try
-            {
-                if (reader.ReadToFollowing(Constants.MamlDevRemarksTag))
-                {
-                    if (reader.ReadToDescendant(Constants.MamlParaTag))
-                    {
-                        do
-                        {
-                            var remarkString = reader.ReadElementContentAsString().Trim();
-                            if (!string.IsNullOrEmpty(remarkString))
-                            {
-                                remarks.AppendLine(remarkString);
-                                // remarks.AppendLine();
-                            }
-                        } while (reader.ReadToNextSibling(Constants.MamlParaTag));
-                    }
-
-                    if (reader.ReadState != ReadState.EndOfFile)
-                    {
-                        reader.ReadEndElement();
-                    }
-                }
-
-                if (title == null || code == null)
-                {
-                    throw new InvalidDataException("Invalid example data");
-                }
-
-                if (!string.IsNullOrEmpty(code))
-                {
-                    remarks.AppendLine();
-                    remarks.AppendLine("```powershell");
-                    remarks.AppendLine(code);
-                    remarks.AppendLine("```");
-                }
-
-                Example exp = new(
-                    title,
-                    remarks.ToString().Trim()
-                    );
-
-                return exp;
-            }
-            finally
-            {
-                Constants.StringBuilderPool.Return(remarks);
-            }
+            return new Example(title, remarks.Trim());
         }
 
 

@@ -24,6 +24,12 @@ Describe "Import-MamlHelp tests" {
                 $importedCmds.Where({!$_.HasCmdletBinding}) | Should -Be "Show-Command"
             }
 
+            It "Preserves code and titles in legacy MAML" {
+                $cmdlet.Examples.Count | Should -Be 7
+                $cmdlet.Examples[0].Title | Should -BeExactly 'Add a note property to a PSObject'
+                $cmdlet.Examples[0].Remarks | Should -Match 'Add-Member -NotePropertyName Status -NotePropertyValue Done'
+            }
+
             It "Correctly retrieves the synopsis for Add-Member" {
                 # this is the string from the MAML file.
                 $expected = "Adds custom properties and methods to an instance of a PowerShell object."
