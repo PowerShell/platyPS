@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation.
+// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
 using System;
@@ -119,6 +119,10 @@ namespace Microsoft.PowerShell.PlatyPS
 
             if (cmdCollection.Count > 0)
             {
+                var aliases = InvokeCommand.GetCommands("*", CommandTypes.Alias, nameIsPattern: true)
+                    .OfType<AliasInfo>()
+                    .Where(alias => alias.ResolvedCommand is not null)
+                    .ToLookup(alias => alias.ResolvedCommand!.Name, StringComparer.OrdinalIgnoreCase);
                 int currentOffset = 0;
                 foreach(var cmd in cmdCollection)
                 {
@@ -168,6 +172,13 @@ namespace Microsoft.PowerShell.PlatyPS
                             transformedCommand.Metadata["HelpUri"] = HelpUri;
                         }
 
+                        transformedCommand.Aliases = string.Join(Environment.NewLine, aliases[cmd.Name]
+                            .Where(alias => alias.ResolvedCommand!.CommandType == cmd.CommandType
+                                && string.Equals(alias.ResolvedCommand.ModuleName, cmd.ModuleName, StringComparison.OrdinalIgnoreCase)
+                                && string.Equals(alias.ResolvedCommand.Module?.Path, cmd.Module?.Path, StringComparison.OrdinalIgnoreCase))
+                            .Select(alias => alias.Name)
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
                         cmdHelpObjs.Add(transformedCommand);
                     }
                     catch (Exception e)
@@ -245,7 +256,7 @@ namespace Microsoft.PowerShell.PlatyPS
                     }
 
                     var settings = new WriterSettings(Encoding, helpFilePath);
-                    using var cmdWrt = new CommandHelpMarkdownWriter(settings);
+                    using var cmdWrt = new CommandHelpMarkdownWriter(settings, omitEmptyAliases: true);
                     if (ShouldProcess(cmdHelp.ToString()))
                     {
                         WriteObject(this.InvokeProvider.Item.Get(cmdWrt.Write(cmdHelp, Metadata).FullName));
