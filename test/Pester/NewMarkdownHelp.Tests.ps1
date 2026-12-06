@@ -746,7 +746,9 @@ Write-Host 'Hello World!'
         It 'No Locale parameter' {
             $file = New-MarkdownCommandHelp -Command (Get-Command 'Test-Locale') -OutputFolder "$TestDrive/NewMarkdownHelp" -Force
 
-            Get-Content -Path $file -First 10 | Where-Object { $_ -match "^Locale" } | Should -Be "Locale: en-US"
+            $expectedLocale = [System.Globalization.CultureInfo]::CurrentCulture.Name
+            if (!$expectedLocale) { $expectedLocale = 'en-US' }
+            Get-Content -Path $file -First 10 | Where-Object { $_ -match "^Locale" } | Should -Be "Locale: $expectedLocale"
         }
 
         It 'Invariant Locale parameter' {
