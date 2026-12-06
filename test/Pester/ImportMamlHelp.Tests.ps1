@@ -36,7 +36,6 @@ Describe "Import-MamlHelp tests" {
                 @{ Key = 'document type'; Value = 'cmdlet' }
                 @{ Key = 'title'; Value = 'Add-Member' }
                 @{ Key = 'Module Name'; Value = 'Microsoft.PowerShell.Commands.Utility' }
-                @{ Key = 'Locale'; Value = 'en-US' }
                 @{ Key = 'PlatyPS schema version'; Value = '2024-05-01' }
                 @{ Key = 'HelpUri'; Value = 'https://learn.microsoft.com/powershell/module/microsoft.powershell.utility/add-member?view=powershell-7.3&WT.mc_id=ps-gethelp' }
                 @{ Key = 'ms.date'; Value = Get-Date -f "MM/dd/yyyy" }
@@ -44,6 +43,12 @@ Describe "Import-MamlHelp tests" {
             ) {
                 param ([string]$Key, [string]$Value)
                 $cmdlet.Metadata[$key] | Should -Be $Value
+            }
+
+            It 'uses the current culture for the imported help locale' {
+                $expectedLocale = [System.Globalization.CultureInfo]::CurrentCulture.Name
+                if (!$expectedLocale) { $expectedLocale = 'en-US' }
+                $cmdlet.Metadata['Locale'] | Should -Be $expectedLocale
             }
         }
 
