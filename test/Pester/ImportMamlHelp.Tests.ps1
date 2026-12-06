@@ -73,6 +73,20 @@ Describe "Import-MamlHelp tests" {
               }
         }
         
+        Context 'Parameter aliases' {
+            It 'imports comma-separated parameter aliases individually' {
+                $command = $importedCmds.Where({ $_.Title -eq 'ConvertTo-Html' })
+                $parameter = $command.Parameters.Where({ $_.Name -eq 'CssUri' })
+                $parameter.Aliases | Should -BeExactly @('cu', 'uri')
+            }
+
+            It 'imports the none attribute as an empty alias list' {
+                $parameter = $cmdlet.Parameters.Where({ $_.Name -eq 'Force' })
+                $parameter.Name | Should -BeExactly 'Force'
+                $parameter.Aliases.Count | Should -Be 0
+            }
+        }
+
         Context "Inputs/Outputs check" {
             It "has the proper Inputs for the '<name>' cmdlet" -testcases @(
                 @{ name = 'Add-Member'; expectedValues = 'System.Management.Automation.PSObject' },
