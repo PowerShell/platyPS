@@ -14,6 +14,26 @@ Describe 'Import-MarkdownCommandHelp Tests' {
         $result.ToString() | Should -Be "Get-Date"
     }
 
+    It 'Should import enumerated files by their literal provider paths' {
+        $folder = New-Item -ItemType Directory -Path (Join-Path $TestDrive '[markdown]')
+        Copy-Item -LiteralPath $goodMarkdownPath -Destination $folder.FullName
+
+        $result = Get-ChildItem -LiteralPath $folder.FullName -Filter '*.md' -Recurse |
+            Import-MarkdownCommandHelp -ErrorAction Stop
+        $result.Title | Should -BeExactly 'Get-Date'
+    }
+
+    It 'Should import the FilePath from Measure-PlatyPSMarkdown' {
+        $result = Measure-PlatyPSMarkdown -Path $goodMarkdownPath |
+            Import-MarkdownCommandHelp -ErrorAction Stop
+        $result.Title | Should -BeExactly 'Get-Date'
+    }
+
+    It 'Should expand wildcard strings from the pipeline' {
+        $result = (Join-Path $assetDir 'get-dat?.md') | Import-MarkdownCommandHelp -ErrorAction Stop
+        $result.Title | Should -BeExactly 'Get-Date'
+    }
+
     It 'Should throw an error for an invalid markdown file' {
         Import-MarkdownCommandHelp -ErrorVariable BadMarkdown -Path $badMarkdownPath -ErrorAction SilentlyContinue
         $badMarkdown | Should -BeOfType [System.Management.Automation.ErrorRecord]
