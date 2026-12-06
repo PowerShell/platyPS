@@ -35,7 +35,7 @@ namespace Microsoft.PowerShell.PlatyPS
             Collection<PSObject> help = PowerShellAPI.GetHelpForCmdlet(cmdName, Settings.Session);
 
             bool addDefaultStrings = false;
-            dynamic? helpItem = null;
+            PSObject? helpItem = null;
 
             if (help.Count == 1)
             {
@@ -43,8 +43,8 @@ namespace Microsoft.PowerShell.PlatyPS
 
                 // If the description and examples are empty the help is auto-generated.
                 // So assume that no existing help content is available.
-                if (string.IsNullOrEmpty(GetStringFromDescriptionArray(helpItem.description)) &&
-                    string.IsNullOrEmpty(helpItem.examples))
+                if (string.IsNullOrEmpty(GetStringFromDescriptionArray(GetHelpProperty(helpItem, "description"))) &&
+                    string.IsNullOrEmpty(GetHelpProperty(helpItem, "examples")?.ToString()))
                 {
                     addDefaultStrings = true;
                 }
@@ -109,7 +109,7 @@ namespace Microsoft.PowerShell.PlatyPS
         }
 
         // We need to inspect both the help and the parameters for those that take pipeline input.
-        private List<InputOutput> GetInputInfo(CommandInfo commandInfo, dynamic? helpItem, bool addDefaultStrings)
+        private List<InputOutput> GetInputInfo(CommandInfo commandInfo, PSObject? helpItem, bool addDefaultStrings)
         {
             IEnumerable<ParameterMetadata> parameters;
             // It is possible that the Parameters member is null, so protect against that.
@@ -125,9 +125,10 @@ namespace Microsoft.PowerShell.PlatyPS
             HashSet<string> inputTypeNames = new();
 
             // Sometime the help content does not have any input type
-            if (helpItem?.inputTypes?.inputType is not null)
+            var inputTypes = GetHelpProperty(helpItem, "inputTypes", "inputType");
+            if (inputTypes is not null)
             {
-                List<InputOutput> ioItems = GetInputOutputItemsFromHelp(helpItem.inputTypes.inputType);
+                List<InputOutput> ioItems = GetInputOutputItemsFromHelp(inputTypes);
                 foreach(var ioItem in ioItems)
                 {
                     if (! inputTypeNames.Contains(ioItem.Typename))
@@ -159,15 +160,16 @@ namespace Microsoft.PowerShell.PlatyPS
             return inputList;
         }
 
-        private List<InputOutput> GetOutputInfo(CommandInfo commandInfo, dynamic? helpItem, bool addDefaultStrings)
+        private List<InputOutput> GetOutputInfo(CommandInfo commandInfo, PSObject? helpItem, bool addDefaultStrings)
         {
             List<InputOutput> outputList = new();
             HashSet<string> outputTypeNames = new();
 
             // Sometime the help content does not have any output type
-            if (helpItem?.returnValues?.returnValue is not null)
+            var returnValues = GetHelpProperty(helpItem, "returnValues", "returnValue");
+            if (returnValues is not null)
             {
-                List<InputOutput> outputItems = GetInputOutputItemsFromHelp(helpItem.returnValues.returnValue);
+                List<InputOutput> outputItems = GetInputOutputItemsFromHelp(returnValues);
                 foreach(var o in outputItems)
                 {
                     if (! outputTypeNames.Contains(o.Typename))
@@ -196,7 +198,7 @@ namespace Microsoft.PowerShell.PlatyPS
             return outputList;
         }
 
-        protected IEnumerable<Parameter> GetParameters(CommandInfo cmdletInfo, dynamic? helpItem, bool addDefaultString)
+        protected IEnumerable<Parameter> GetParameters(CommandInfo cmdletInfo, PSObject? helpItem, bool addDefaultString)
         {
             List<Parameter> parameters = new();
 
@@ -252,7 +254,7 @@ namespace Microsoft.PowerShell.PlatyPS
             return parameters.OrderBy(param => param.Name);
         }
 
-        protected static IEnumerable<Example> GetExamples(dynamic? helpItem, bool addDefaultString)
+        protected static IEnumerable<Example> GetExamples(PSObject? helpItem, bool addDefaultString)
         {
             List<Example> examples = new();
 
@@ -268,15 +270,15 @@ namespace Microsoft.PowerShell.PlatyPS
             {
                 int exampleCounter = 1;
 
-                var examplesArray = helpItem?.examples?.example;
+                var examplesArray = GetHelpProperty(helpItem, "examples", "example");
 
                 if (examplesArray is not null)
                 {
                     Collection<PSObject> examplesAsCollection = MakePSObjectEnumerable(examplesArray);
 
-                    foreach (dynamic item in examplesAsCollection)
+                    foreach (PSObject item in examplesAsCollection)
                     {
-                        string title = item.title.ToString().Trim(' ', '-').Replace($"Example {exampleCounter}: ", string.Empty);
+                        string title = (GetHelpProperty(item, "title")?.ToString() ?? string.Empty).Trim(' ', '-').Replace($"Example {exampleCounter}: ", string.Empty);
 
                         Example exp = new(
                             title,
@@ -304,18 +306,20 @@ namespace Microsoft.PowerShell.PlatyPS
         /// </summary>
         /// <param name="item"></param>
         /// <returns></returns>
-        static string GetExampleDetailFromItem(dynamic? item)
+        static string GetExampleDetailFromItem(PSObject item)
         {
             StringBuilder sb = Constants.StringBuilderPool.Get();
-            if (item?.code is not null)
+            var code = GetHelpProperty(item, "code");
+            if (code is not null)
             {
-                sb.AppendLine(item.code.ToString().Trim());
+                sb.AppendLine(code.ToString().Trim());
             }
 
 
-            if (item?.remarks is not null)
+            var remarks = GetHelpProperty(item, "remarks");
+            if (remarks is not null)
             {
-                var description = GetStringFromDescriptionArray(item.remarks);
+                var description = GetStringFromDescriptionArray(remarks);
                 // If we found something in code, be sure to separate it with a newline.
                 if (sb.Length > 0)
                 {
@@ -336,18 +340,19 @@ namespace Microsoft.PowerShell.PlatyPS
         }
 
 
-        protected static List<Links> GetRelatedLinks(dynamic? helpItem)
+        protected static List<Links> GetRelatedLinks(PSObject? helpItem)
         {
             List<Links> links = new();
 
-            if (helpItem?.relatedLinks?.navigationLink is not null)
+            var navigationLinks = GetHelpProperty(helpItem, "relatedLinks", "navigationLink");
+            if (navigationLinks is not null)
             {
-                Collection<PSObject> navigationLinkCollection = MakePSObjectEnumerable(helpItem.relatedLinks.navigationLink);
+                Collection<PSObject> navigationLinkCollection = MakePSObjectEnumerable(navigationLinks);
 
-                foreach (dynamic navlink in navigationLinkCollection)
+                foreach (PSObject navlink in navigationLinkCollection)
                 {
-                    var uri = navlink?.uri is null ? string.Empty : navlink.uri.ToString();
-                    var linkText = navlink?.linkText is null ? string.Empty : navlink.linkText.ToString();
+                    var uri = GetHelpProperty(navlink, "uri")?.ToString() ?? string.Empty;
+                    var linkText = GetHelpProperty(navlink, "linkText")?.ToString() ?? string.Empty;
                     links.Add(new Links(uri, linkText));
                 }
             }
@@ -355,7 +360,7 @@ namespace Microsoft.PowerShell.PlatyPS
             return links;
         }
 
-        protected IEnumerable<SyntaxItem> GetSyntaxItem(CommandInfo? cmdletInfo, dynamic? helpItem)
+        protected IEnumerable<SyntaxItem> GetSyntaxItem(CommandInfo? cmdletInfo, PSObject? helpItem)
         {
             List<SyntaxItem> syntaxItems = new();
 
@@ -615,7 +620,7 @@ namespace Microsoft.PowerShell.PlatyPS
             return typeName;
         }
 
-        protected Parameter GetParameterInfo(CommandInfo? cmdletInfo, dynamic? helpItem, CommandParameterInfo paramInfo)
+        protected Parameter GetParameterInfo(CommandInfo? cmdletInfo, PSObject? helpItem, CommandParameterInfo paramInfo)
         {
             var paramAttribInfo = GetParameterAtributeInfo(paramInfo.Attributes);
 
@@ -720,20 +725,21 @@ namespace Microsoft.PowerShell.PlatyPS
             return Constants.EmptyStringList;
         }
 
-        protected static string? GetParameterDescriptionFromHelp(dynamic? helpItem, string parameterName)
+        protected static string? GetParameterDescriptionFromHelp(PSObject? helpItem, string parameterName)
         {
-            if (helpItem?.parameters?.parameter == null)
+            var parameters = GetHelpProperty(helpItem, "parameters", "parameter");
+            if (parameters is null)
             {
                 return null;
             }
 
-            Collection<PSObject>? parameterAsCollection = MakePSObjectEnumerable(helpItem.parameters.parameter);
+            Collection<PSObject>? parameterAsCollection = MakePSObjectEnumerable(parameters);
 
-            foreach (dynamic parameter in parameterAsCollection)
+            foreach (PSObject parameter in parameterAsCollection)
             {
-                if (string.Equals(parameter.name.ToString(), parameterName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(GetHelpProperty(parameter, "name")?.ToString(), parameterName, StringComparison.OrdinalIgnoreCase))
                 {
-                    var paramDescription = GetStringFromDescriptionArray(parameter.description);
+                    var paramDescription = GetStringFromDescriptionArray(GetHelpProperty(parameter, "description"));
                     return paramDescription == string.Empty ? null : paramDescription;
                 }
             }
@@ -741,27 +747,28 @@ namespace Microsoft.PowerShell.PlatyPS
             return null;
         }
 
-        protected static string GetParameterDefaultValueFromHelp(dynamic? helpItem, string parameterName)
+        protected static string GetParameterDefaultValueFromHelp(PSObject? helpItem, string parameterName)
         {
-            if (helpItem?.parameters?.parameter == null)
+            var parameters = GetHelpProperty(helpItem, "parameters", "parameter");
+            if (parameters is null)
             {
                 return string.Empty;
             }
 
-            Collection<PSObject>? parameterAsCollection = MakePSObjectEnumerable(helpItem.parameters.parameter);
+            Collection<PSObject>? parameterAsCollection = MakePSObjectEnumerable(parameters);
 
-            foreach (dynamic parameter in parameterAsCollection)
+            foreach (PSObject parameter in parameterAsCollection)
             {
-                if (string.Equals(parameter.name.ToString(), parameterName, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(GetHelpProperty(parameter, "name")?.ToString(), parameterName, StringComparison.OrdinalIgnoreCase))
                 {
-                    return parameter.defaultValue is null ? string.Empty : parameter.defaultValue.ToString();
+                    return GetHelpProperty(parameter, "defaultValue")?.ToString() ?? string.Empty;
                 }
             }
 
             return string.Empty;
         }
 
-        protected static string? GetNotes(dynamic? helpItem, bool addDefaultString)
+        protected static string? GetNotes(PSObject? helpItem, bool addDefaultString)
         {
             if (addDefaultString)
             {
@@ -769,13 +776,11 @@ namespace Microsoft.PowerShell.PlatyPS
             }
             else
             {
-                return helpItem?.alertSet?.alert is not null ?
-                    GetStringFromDescriptionArray(helpItem.alertSet.alert) :
-                    string.Empty;
+                return GetStringFromDescriptionArray(GetHelpProperty(helpItem, "alertSet", "alert"));
             }
         }
 
-        protected static string GetDescription(dynamic? helpItem, bool addDefaultStrings)
+        protected static string GetDescription(PSObject? helpItem, bool addDefaultStrings)
         {
             if (addDefaultStrings)
             {
@@ -788,11 +793,11 @@ namespace Microsoft.PowerShell.PlatyPS
                     throw new ArgumentNullException(nameof(helpItem));
                 }
 
-                return GetStringFromDescriptionArray(helpItem.description);
+                return GetStringFromDescriptionArray(GetHelpProperty(helpItem, "description"));
             }
         }
 
-        protected static string GetSynopsis(dynamic? helpItem, bool addDefaultStrings)
+        protected static string GetSynopsis(PSObject? helpItem, bool addDefaultStrings)
         {
             if (addDefaultStrings)
             {
@@ -800,7 +805,7 @@ namespace Microsoft.PowerShell.PlatyPS
             }
             else
             {
-                return helpItem is not null ? helpItem.Synopsis.ToString() : throw new ArgumentNullException(nameof(helpItem));
+                return helpItem is not null ? (GetHelpProperty(helpItem, "Synopsis")?.ToString() ?? string.Empty) : throw new ArgumentNullException(nameof(helpItem));
             }
         }
 
@@ -813,17 +818,18 @@ namespace Microsoft.PowerShell.PlatyPS
             {
                 foreach (dynamic ioType in typesInfo)
                 {
-                    string typeName = FixUpTypeName(ioType.type.name?.Split()?[0] ?? string.Empty, preserveArrays: true);
+                    string typeName = FixUpTypeName(GetHelpProperty(ioType, "type", "name")?.ToString()?.Split()?[0] ?? string.Empty, preserveArrays: true);
                     if (! string.IsNullOrEmpty(typeName) && string.Compare(typeName, "None", true) != 0)
                     {
-                        string description = GetStringFromDescriptionArray(ioType.description)?.Trim() ?? string.Empty;
+                        string description = GetStringFromDescriptionArray(GetHelpProperty(ioType, "description"))?.Trim() ?? string.Empty;
                         itemList.Add(new InputOutput(typeName, string.IsNullOrEmpty(description) ? Constants.FillInDescription : description));
                     }
                 }
             }
             else if (ioTypes is PSObject)
             {
-                if  (ioTypes.type.name is string name)
+                var nameValue = GetHelpProperty(ioTypes, "type", "name");
+                if (nameValue is string name)
                 {
                     name = name.Trim();
                     // Sometimes, help will return lines which have embedded newlines.
@@ -845,10 +851,10 @@ namespace Microsoft.PowerShell.PlatyPS
                 }
                 else
                 {
-                    string typeName = FixUpTypeName(ioTypes.type.name.ToString(), preserveArrays: true);
+                    string typeName = FixUpTypeName(nameValue?.ToString() ?? string.Empty, preserveArrays: true);
                     if (! string.IsNullOrEmpty(typeName) && string.Compare(typeName, "None", true) != 0)
                     {
-                        string description = GetStringFromDescriptionArray(ioTypes.description).Trim();
+                        string description = GetStringFromDescriptionArray(GetHelpProperty(ioTypes, "description")).Trim();
                         itemList.Add(new InputOutput(typeName, string.IsNullOrEmpty(description) ? Constants.FillInDescription : description));
                     }
                 }
@@ -916,6 +922,21 @@ namespace Microsoft.PowerShell.PlatyPS
             {
                 Constants.StringBuilderPool.Return(sb);
             }
+        }
+
+        private static object? GetHelpProperty(object? item, params string[] propertyNames)
+        {
+            foreach (string name in propertyNames)
+            {
+                if (item is null)
+                {
+                    return null;
+                }
+
+                item = PSObject.AsPSObject(item).Properties[name]?.Value;
+            }
+
+            return item;
         }
 
         private static Collection<PSObject> MakePSObjectEnumerable(dynamic psObject)
