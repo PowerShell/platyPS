@@ -42,6 +42,12 @@ namespace Microsoft.PowerShell.PlatyPS.MAML
         public DataType? Type { get; set; }
 
         /// <summary>
+        ///     The documented default value of the parameter.
+        /// </summary>
+        [XmlElement("defaultValue", Namespace = Constants.XmlNamespace.Dev, Order = 5)]
+        public string? DefaultValue { get; set; }
+
+        /// <summary>
         ///     Is the parameter mandatory?
         /// </summary>
         [XmlAttribute("required")]
